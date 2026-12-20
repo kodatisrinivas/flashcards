@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Flashcards</title>
+<style>
+*{box-sizing:border-box;font-family:sans-serif}
+body{margin:0;background:#f3f4f8;color:#222;padding:16px;max-width:480px;margin:auto}
+h1{text-align:center;color:#4f46e5;margin:8px 0 12px}
+.tabs{display:flex;gap:8px}
+.tabs button{flex:1;padding:10px;border:0;border-radius:10px;background:#e0e3f5;font-size:15px}
+.tabs button.on{background:#4f46e5;color:#fff}
+#progress{text-align:center;margin:12px 0 6px;font-size:14px;color:#555}
+.bar{height:8px;background:#ddd;border-radius:4px;overflow:hidden}
+#fill{height:100%;width:0;background:#22c55e;transition:width .3s}
+#card{margin:18px 0;min-height:220px;background:#fff;border-radius:18px;box-shadow:0 4px 14px #0002;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center}
+#label{font-size:12px;color:#999;margin-bottom:10px}
+#text{font-size:24px;white-space:pre-line}
+#card.back #text{font-size:19px}
+#actions{display:flex;gap:10px}
+#actions button{flex:1;padding:14px;border:0;border-radius:12px;font-size:16px;color:#fff}
+.again{background:#f59e0b}.knew{background:#22c55e}
+.hidden{visibility:hidden}
+details{margin-top:20px;background:#fff;padding:12px;border-radius:12px}
+input{width:100%;padding:10px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:15px}
+details button,.reset{padding:10px 14px;border:0;border-radius:8px;background:#4f46e5;color:#fff}
+.reset{display:block;margin:16px auto;background:#999}
+</style></head><body>
+<h1>Flashcards</h1>
+<div class="tabs">
+<button id="t-vocab" onclick="setDeck('vocab')">English Words</button>
+<button id="t-gk" onclick="setDeck('gk')">General Knowledge</button>
+</div>
+<div id="progress"></div>
+<div class="bar"><div id="fill"></div></div>
+<div id="card" onclick="flip()"><div id="label"></div><div id="text"></div></div>
+<div id="actions" class="hidden">
+<button class="again" onclick="answer(false)">Still learning</button>
+<button class="knew" onclick="answer(true)">I knew it</button>
+</div>
+<details><summary>Add your own card</summary>
+<input id="nf" placeholder="Front (question or word)">
+<input id="nb" placeholder="Back (answer or meaning)">
+<button onclick="addCard()">Add card</button></details>
+<button class="reset" onclick="resetDeck()">Reset progress</button>
+<script>
+const BUILT={
+vocab:[
+["Generous","Willing to give freely.\nHe is generous with his time."],
+["Diligent","Hardworking and careful.\nA diligent student passes exams."],
+["Reluctant","Unwilling or hesitant.\nShe was reluctant to speak."],
+["Abundant","Existing in large amounts.\nThe region has abundant water."],
+["Candid","Honest and direct.\nI want your candid opinion."],
+["Ambiguous","Having more than one meaning.\nThe answer was ambiguous."],
+["Brief","Short in time or length.\nGive a brief summary."],
+["Cautious","Careful to avoid danger.\nBe cautious while driving."],
+["Eager","Very keen to do something.\nThe kids were eager to start."],
+["Fragile","Easily broken.\nHandle the fragile glass gently."],
+["Humble","Not proud, modest.\nHe remained humble after winning."],
+["Inevitable","Certain to happen.\nChange is inevitable."],
+["Obvious","Easy to see or understand.\nThe mistake was obvious."],
+["Persistent","Continuing despite difficulty.\nBe persistent and you will succeed."],
+["Rapid","Very fast.\nThere was a rapid increase in prices."],
+["Scarce","Not enough, rare.\nFood was scarce during the flood."],
+["Tolerate","To accept or endure.\nI cannot tolerate rudeness."],
+["Vivid","Bright and clear.\nShe has vivid memories."],
+["Wisdom","Good judgment from experience.\nWith age comes wisdom."],
+["Zeal","Great energy for a cause.\nHe worked with zeal."]],
+gk:[
+["Capital of Japan?","Tokyo"],
+["Capital of Australia?","Canberra"],
+["Capital of Canada?","Ottawa"],
+["Largest planet in our solar system?","Jupiter"],
+["Red Planet is which planet?","Mars"],
+["Chemical symbol of water?","H2O"],
+["Chemical symbol of gold?","Au"],
+["Who wrote 'Romeo and Juliet'?","William Shakespeare"],
+["Largest ocean on Earth?","Pacific Ocean"],
+["Longest river in the world?","The Nile (some say Amazon)"],
+["How many continents are there?","7"],
+["Which gas do plants take in?","Carbon dioxide"],
+["Who discovered gravity?","Isaac Newton"],
+["Smallest prime number?","2"],
+["Hardest natural substance?","Diamond"],
+["Which is the largest mammal?","Blue whale"],
+["How many days in a leap year?","366"],
+["Currency of the UK?","Pound sterling"],
+["Fastest land animal?","Cheetah"],
+["Who painted the Mona Lisa?","Leonardo da Vinci"]]
+};
+let deck='vocab',cur=0,shown=false;
+const $=id=>document.getElementById(id);
+const load=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return{}}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const cards=()=>BUILT[deck].concat(load('custom')[deck]||[]);
+function setDeck(d){deck=d;$('t-vocab').className=d=='vocab'?'on':'';$('t-gk').className=d=='gk'?'on':'';next()}
+function next(){
+ const c=cards(),box=load('box');
+ let w=c.map((_,i)=>4-(box[deck+i]||0)),sum=w.reduce((a,b)=>a+b,0),r=Math.random()*sum,i=0;
+ while(i<c.length-1&&(r-=w[i])>=0)i++;
+ if(i==cur&&c.length>1)i=(i+1)%c.length;
+ cur=i;shown=false;render();
+}
+function render(){
+ const c=cards(),box=load('box');
+ $('card').className='';$('label').textContent='Tap to flip';
+ $('text').textContent=c[cur][0];$('actions').className='hidden';
+ const learned=c.filter((_,i)=>(box[deck+i]||0)>=3).length;
+ $('progress').textContent=learned+' of '+c.length+' learned';
+ $('fill').style.width=(learned/c.length*100)+'%';
+}
+function flip(){
+ if(shown)return;shown=true;const c=cards();
+ $('card').className='back';$('label').textContent='Answer';
+ $('text').textContent=c[cur][1];$('actions').className='';
+}
+function answer(knew){
+ const box=load('box'),k=deck+cur;
+ box[k]=knew?Math.min(3,(box[k]||0)+1):0;save('box',box);next();
+}
+function addCard(){
+ const f=$('nf').value.trim(),b=$('nb').value.trim();if(!f||!b)return;
+ const cu=load('custom');(cu[deck]=cu[deck]||[]).push([f,b]);save('custom',cu);
+ $('nf').value='';$('nb').value='';alert('Card added to this deck');render();
+}
+function resetDeck(){
+ if(!confirm('Reset progress for this deck?'))return;
+ const box=load('box');Object.keys(box).forEach(k=>{if(k.startsWith(deck))delete box[k]});
+ save('box',box);next();
+}
+setDeck('vocab');
+</script></body></html>
